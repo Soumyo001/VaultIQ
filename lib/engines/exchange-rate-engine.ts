@@ -47,10 +47,7 @@ export async function getRatesForDate(date: Date): Promise<RateTable> {
 
         const newRate = await ExchangeRate.findOneAndUpdate(
             {date: key},
-            {$set: {
-                rates,
-                fetched_at,
-            }},
+            {$set: { rates, fetched_at }},
             {
                 upsert: true,
                 new: true,
