@@ -14,7 +14,8 @@ export function toMinor(amount: number, code: CurrencyCode): number {
 export function fromMinor(minorAmount: number, code: CurrencyCode): number {
     const fractionDigits = getMinorUnitDigits(code);
     const factor = Math.pow(10, fractionDigits);
-    const result = (minorAmount / factor).toFixed(fractionDigits);
+    const majorAmount = minorAmount / factor;
+    const result = majorAmount.toFixed(fractionDigits);
     return Number.parseFloat(result);
 }
 

@@ -1,4 +1,6 @@
 import { SUPPORTED_CODES, SUPPORTED_CODES_SET, CurrencyCode } from "@/lib/utils/currency-util/currency";
+import { getMinorUnitDigits } from "./conversions";
+
 
 type FrankfurterRow = { 
     date: string; 
@@ -23,4 +25,15 @@ export function parseRates(payload: unknown): RateTable {
     const missing = SUPPORTED_CODES.filter((code) => table[code] === undefined);
     if (missing.length > 0) throw new Error(`Rates missing for: ${missing.join(", ")}`);
     return table as RateTable;
+}
+
+export function convertMinor(
+    minorAmount: number,
+    to: CurrencyCode,
+    from: CurrencyCode,
+    rates: RateTable
+): number {
+    if(from === to) return minorAmount;
+    const factor = (rates[to]/rates[from]) * Math.pow(10, getMinorUnitDigits(to) - getMinorUnitDigits(from));
+    return Math.round(minorAmount * factor);
 }

@@ -30,7 +30,7 @@ export function guessCurrencyCodeFromBrowser(): CurrencyCode {
     }
 }
 
-export function getCurrencyByCode(code: CurrencyCode|null): CurrencyType {
+export function getCurrencyByCode(code: CurrencyCode|null): Readonly<CurrencyType> {
     if(!code) return FALLBACK_CODE_CURRENCY;
     return CODE_CURRENCY.get(code) ?? FALLBACK_CODE_CURRENCY;
 }
