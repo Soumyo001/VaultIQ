@@ -14,7 +14,7 @@ export async function getRatesForDate(date: Date): Promise<RateTable> {
     const requestedKey = getDateKey(date);
     const todayKey = getDateKey(new Date());
 
-    const key = requestedKey > todayKey ? todayKey : requestedKey;
+    const key = requestedKey > todayKey ? todayKey : requestedKey; // clamped to either today or past date
     const isPastKey = key < todayKey;
     try {
         
