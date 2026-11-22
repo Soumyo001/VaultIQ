@@ -62,13 +62,13 @@ export async function getRatesForDate(date: Date): Promise<RateTable> {
         return newRate.rates;
 
     } catch (err: any) {
-        console.error("[EXCHANGE RATE ENGINE /lib/engines/exchange-rate-engine.ts]", err);
         if(err.code === 11000) {
             const winner = await ExchangeRate.findOne({date: key}).lean<ExchangeRateType>();
             if(winner) return winner.rates;
         }
         const fallback = await ExchangeRate.findOne({}).sort({date: -1}).lean<ExchangeRateType>();
         if(fallback) return fallback.rates;
+        console.error("[EXCHANGE RATE ENGINE /lib/engines/exchange-rate-engine.ts]", err);
         throw new Error(`Exchange rates are unavailable and no cache rates exist: ${err}`);
     }
 }
