@@ -20,5 +20,5 @@ const ExchangeRateSchema = new Schema<IExchangeRate>({
     collection: "exchange_rates"
 });
 
-const ExchangeRate = models.ExchangeRate || model("ExchangeRate", ExchangeRateSchema);
+const ExchangeRate = models.ExchangeRate || model<IExchangeRate>("ExchangeRate", ExchangeRateSchema);
 export default ExchangeRate;

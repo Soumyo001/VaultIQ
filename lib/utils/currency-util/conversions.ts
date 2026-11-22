@@ -1,14 +1,19 @@
-import { CurrencyCode } from "./currency";
+import { CurrencyCode, ZERO_DECIMAL_CODES } from "./currency";
 
 export function getMinorUnitDigits(code: CurrencyCode): number {
-    return new Intl.NumberFormat("en", {style: "currency", currency: code})
-                .resolvedOptions().maximumFractionDigits ?? 2;
+    // this may give inconsistent values if node upgrade changes the decimal digits
+    // return new Intl.NumberFormat("en", {style: "currency", currency: code})
+    //             .resolvedOptions().maximumFractionDigits ?? 2;
+
+    return ZERO_DECIMAL_CODES.has(code) ? 0 : 2;
 }
 
 export function toMinor(amount: number, code: CurrencyCode): number {
     const fractionDigits = getMinorUnitDigits(code);
     const factor = Math.pow(10, fractionDigits);
-    return Math.round(amount * factor);
+    const minor = Math.round(amount * factor);
+    if(!Number.isSafeInteger(minor)) throw new Error(`Invalid amount: ${amount}`);
+    return minor;
 }
 
 export function fromMinor(minorAmount: number, code: CurrencyCode): number {

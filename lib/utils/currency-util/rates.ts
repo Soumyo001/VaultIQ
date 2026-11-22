@@ -29,11 +29,16 @@ export function parseRates(payload: unknown): RateTable {
 
 export function convertMinor(
     minorAmount: number,
-    to: CurrencyCode,
     from: CurrencyCode,
+    to: CurrencyCode,
     rates: RateTable
 ): number {
     if(from === to) return minorAmount;
-    const factor = (rates[to]/rates[from]) * Math.pow(10, getMinorUnitDigits(to) - getMinorUnitDigits(from));
+    const fromRate = rates[from];
+    const toRate = rates[to];
+    if(fromRate <= 0 || toRate <= 0) {
+        throw new Error(`Missing or invalid rate for ${from} -> ${to}`);
+    }
+    const factor = (toRate/fromRate) * Math.pow(10, getMinorUnitDigits(to) - getMinorUnitDigits(from));
     return Math.round(minorAmount * factor);
 }

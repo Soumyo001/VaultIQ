@@ -46,6 +46,9 @@ export const SUPPORTED_CODES_SET: ReadonlySet<CurrencyCode> = new Set<CurrencyCo
 export const CODE_CURRENCY = new Map<CurrencyCode, Readonly<CurrencyType>>(SUPPORTED_CURRENCIES.map(c => [c.code, c]));
 export const FALLBACK_CODE_CURRENCY = CODE_CURRENCY.get(DEFAULT_CURRENCY) ?? SUPPORTED_CURRENCIES[0];
 
+// currencies with zero minor unit digits
+export const ZERO_DECIMAL_CODES: ReadonlySet<CurrencyCode> = new Set<CurrencyCode>(["JPY", "KRW"]);
+
 export const TZ_CURRENCY: Record<string, CurrencyCode> = {
   "America/New_York": "USD",
   "America/Chicago": "USD",
