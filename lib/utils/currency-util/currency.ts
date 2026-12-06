@@ -49,6 +49,9 @@ export const FALLBACK_CODE_CURRENCY = CODE_CURRENCY.get(DEFAULT_CURRENCY) ?? SUP
 // currencies with zero minor unit digits
 export const ZERO_DECIMAL_CODES: ReadonlySet<CurrencyCode> = new Set<CurrencyCode>(["JPY", "KRW"]);
 
+// quotes with the supported currencies for api call
+export const QUOTES = SUPPORTED_CODES.filter(c => c !== "USD").join(",").toLowerCase();
+
 export const TZ_CURRENCY: Record<string, CurrencyCode> = {
   "America/New_York": "USD",
   "America/Chicago": "USD",
