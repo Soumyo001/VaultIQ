@@ -36,9 +36,11 @@ export function convertMinor(
     if(from === to) return minorAmount;
     const fromRate = rates[from];
     const toRate = rates[to];
-    if(fromRate <= 0 || toRate <= 0) {
+    if(!(fromRate > 0) || !(toRate > 0)) {
         throw new Error(`Missing or invalid rate for ${from} -> ${to}`);
     }
     const factor = (toRate/fromRate) * Math.pow(10, getMinorUnitDigits(to) - getMinorUnitDigits(from));
-    return Math.round(minorAmount * factor);
+    const converted = Math.round(minorAmount * factor);
+    if(!Number.isSafeInteger(converted)) throw new Error(`Conversion overflow: ${from} -> ${to}`);
+    return converted;
 }

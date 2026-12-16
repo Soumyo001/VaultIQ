@@ -1,14 +1,17 @@
 import { parseRates, RateTable } from "../utils/currency-util/rates";
 import { QUOTES } from "../utils/currency-util/currency";
-import { FRANKFURTER_API_BASE, CACHE_TTL_MS, MAX_FALLBACK_AGE_DAYS } from "../data/constants";
+import { FRANKFURTER_API_BASE, CACHE_TTL_MS, MAX_FALLBACK_AGE_DAYS } from "../data/exchange-rate.constants";
 import ExchangeRate from "../db/models/exchange-rate.schema";
 import { ExchangeRateType } from "../types/exchange-rate.type";
 
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const inFlight = new Map<string, Promise<RateTable>>();
+
 function getDateKey(date: Date): string {
-    if(Number.isNaN(date.getTime())) {
-        throw new Error("Invalid date provided");
-    }
-    return date.toISOString().slice(0, 10);
+    if(Number.isNaN(date.getTime())) throw new Error("Invalid date provided");
+    const key = date.toISOString().slice(0, 10);
+    if(!DATE_KEY_PATTERN.test(key)) throw new Error("Invalid date provided");
+    return key;
 }
 
 function shiftDateKey(key: string, days: number): string {
@@ -26,7 +29,6 @@ const isDuplicateKeyError = (error: unknown): boolean =>
     typeof error === "object" && error !== null && "code" in error && error.code === 11000;
 
 async function fetchRates(key: string, isPast: boolean): Promise<RateTable> {
-    console.log("FETCHING", key);
     const url = new URL(FRANKFURTER_API_BASE);
     url.searchParams.set("base", "usd");
     url.searchParams.set("quotes", QUOTES);
@@ -37,31 +39,58 @@ async function fetchRates(key: string, isPast: boolean): Promise<RateTable> {
         signal: AbortSignal.timeout(5000),
     });
     if(!res.ok) throw new Error(`Frankfurter API returned HTTP ${res.status}`);
-    console.log("FETCH COMPLETE FOR ", key);
     return parseRates(await res.json());
 }
 
 async function saveRates(key: string, rates: RateTable): Promise<void> {
     try {
-        await ExchangeRate.findOneAndUpdate(
+        await ExchangeRate.updateOne(
             { date: key },
             { $set: { rates, fetched_at: new Date() } },
             { upsert: true, runValidators: true },
         );
     } catch (err: unknown) {
         if(isDuplicateKeyError(err)) return;
-        console.error(`[exchange-rate-engine] could not cache rates for ${key}: ${err}`);
+        console.error(`[exchange-rate-engine] could not cache rates for ${key}:`, err);
+    }
+}
+
+async function readSnapshot(key: string): Promise<ExchangeRateType|null> {
+    try {
+        return await ExchangeRate.findOne({date: key}).lean<ExchangeRateType>();
+    } catch (err: unknown) {
+        console.error(`[exchange-rate-engine] cache read failed for ${key}:`, err);
+        return null;
     }
 }
 
 async function fetchFallbackRates(key: string): Promise<RateTable|null> {
-    const fallback = await ExchangeRate.findOne(
-        {date: {
-            $gte: shiftDateKey(key, -MAX_FALLBACK_AGE_DAYS),
-            $lte: key
-        }}
-    ).sort({date: -1}).lean<ExchangeRateType>();
-    return fallback?.rates ?? null;
+    try {
+        const fallback = await ExchangeRate.findOne(
+            {date: {
+                $gte: shiftDateKey(key, -MAX_FALLBACK_AGE_DAYS),
+                $lte: key
+            }}
+        ).sort({date: -1}).lean<ExchangeRateType>();
+        return fallback?.rates ?? null;
+    } catch (err: unknown) {
+        console.error(`[exchange-rate-engine] fallback lookup failed for ${key}:`, err);
+        return null;
+    }
+}
+
+async function fetchAndStore(key: string, isPast: boolean): Promise<RateTable> {
+    const pending = inFlight.get(key);
+    if(pending) return pending;
+
+    const request = (async(): Promise<RateTable> => {
+        const rates: RateTable = await fetchRates(key, isPast);
+        await saveRates(key, rates);
+        return rates;
+    })().finally(() => inFlight.delete(key));
+
+    inFlight.set(key, request);
+    return request;
 }
 
 export async function getRatesForDate(date: Date): Promise<RateTable> {
@@ -71,15 +100,13 @@ export async function getRatesForDate(date: Date): Promise<RateTable> {
     const key = requestedKey > todayKey ? todayKey : requestedKey; // clamped to either today or past date
     const isPastKey = key < todayKey;
     
-    const cached: ExchangeRateType|null = await ExchangeRate.findOne({date: key}).lean<ExchangeRateType>();
+    const cached: ExchangeRateType|null = await readSnapshot(key);
     if(cached && (isPastKey || isFresh(cached.fetched_at))) return cached.rates;
-    
+
     try {
-        const rates: RateTable = await fetchRates(key, isPastKey);
-        await saveRates(key, rates);
-        return rates;
+        return await fetchAndStore(key, isPastKey);
     } catch (err: unknown) {
-        console.error(`[exchange-rate-engine] fetch for ${key} failed: ${err}`);
+        console.error(`[exchange-rate-engine] fetch for ${key} failed:`, err);
         const fallback = cached?.rates ?? (await fetchFallbackRates(key));
         if(fallback) {
             console.warn(`[exchange-rate-engine] serving stored rates for ${key}`);
