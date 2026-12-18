@@ -1,5 +1,6 @@
 import { CurrencyCode, ZERO_DECIMAL_CODES } from "./currency";
 
+// minor units follow ISO 4217, not ICU/CLDR
 export function getMinorUnitDigits(code: CurrencyCode): number {
     // this may give inconsistent values if node upgrade changes the decimal digits
     // return new Intl.NumberFormat("en", {style: "currency", currency: code})
@@ -31,6 +32,8 @@ export function formatMinor(minorAmount: number, code: CurrencyCode, locale: str
     return new Intl.NumberFormat(locale, {
             style: "currency", 
             currency: code, 
-            currencyDisplay: "narrowSymbol"
+            currencyDisplay: "narrowSymbol",
+            minimumFractionDigits: fractionDigits,
+            maximumFractionDigits: fractionDigits,
         }).format(majorAmount);
 }
